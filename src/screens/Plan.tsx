@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks';
 import { useStore } from '../store';
 import { EXERCISES, makeDay, makeExercise } from '../templates';
+import { LIBRARY, alternatives, exerciseFor, findLib, suggestionsForDay, PATTERN_LABEL, type Equipment } from '../generator';
+import { Generator } from './Generator';
 import { WEEKDAYS, today, weekdayIndex } from '../dates';
 import { Icon, fmtTarget } from '../ui';
 import type { DayKind, Plan as PlanT, PlanDay, PlanExercise } from '../types';
@@ -14,6 +16,10 @@ export function PlanScreen() {
   const [open, setOpen] = useState<string | null>(plan.days[0]?.id ?? null);
   const [editEx, setEditEx] = useState<{ dayId: string; ex: PlanExercise; isNew: boolean } | null>(null);
   const [editWd, setEditWd] = useState<number | null>(null);
+  const [gen, setGen] = useState(false);
+  const [swap, setSwap] = useState<{ dayId: string; ex: PlanExercise } | null>(null);
+  const equipment: Equipment = data.profile!.equipment ?? 'gym';
+  const genOpts = { goal: data.profile!.goal, daysPerWeek: 3, minutes: 60, equipment, experience: data.profile!.experience ?? 'new', walksPerWeek: 0, weightKg: data.profile!.weightKg };
   const save = (p: PlanT) => actions.savePlan(p);
   const updDay = (id: string, fn: (d: PlanDay) => PlanDay) => save({ ...plan, days: plan.days.map((d) => (d.id === id ? fn(d) : d)) });
   const todayWd = weekdayIndex(today());
@@ -41,6 +47,7 @@ export function PlanScreen() {
           Auto-progress <span class="toggle" aria-pressed={plan.autoProgress} style={{ display: 'inline-block' }} />
         </button>
       </div>
+      <button type="button" class="btn" style={{ height: 48, fontSize: 18 }} onClick={() => setGen(true)}><Icon name="trend" size={20} color="#fff" />{plan.days.length ? 'Build me a new plan' : 'Build my plan for me'}</button>
       <div class="card" style={{ padding: 4, display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', gap: 2 }}>
         {WEEKDAYS.map((w, i) => {
           const days = plan.schedule[i].map((id) => plan.days.find((d) => d.id === id)).filter(Boolean) as PlanDay[];
@@ -86,6 +93,7 @@ export function PlanScreen() {
                       </div>
                       <span style={{ flex: 1, fontWeight: 600 }}>{ex.name}</span>
                       <button type="button" style={{ height: 36, border: '1px solid #4A3560', borderRadius: 10, background: 'var(--nav)', fontSize: 13, padding: '0 10px' }} onClick={() => setEditEx({ dayId: day.id, ex, isNew: false })}>{fmtTarget(ex)}</button>
+                      {findLib(ex.name) && <button type="button" aria-label={`Swap ${ex.name}`} style={{ height: 36, width: 40, border: 'none', borderRadius: 10, background: 'var(--card2)', color: 'var(--soft)', fontSize: 12, fontWeight: 600 }} onClick={() => setSwap({ dayId: day.id, ex })}>Swap</button>}
                     </div>
                   ))}
                   <button type="button" style={{ height: 44, marginTop: 8, border: '1px dashed #6B4F8A', borderRadius: 10, background: 'transparent', color: 'var(--soft)', fontWeight: 600 }} onClick={() => setEditEx({ dayId: day.id, ex: makeExercise(''), isNew: true })}>+ Add exercise</button>
@@ -102,8 +110,33 @@ export function PlanScreen() {
       </div>
 
       {editEx && <ExerciseSheet ex={editEx.ex} isNew={editEx.isNew} onClose={() => setEditEx(null)}
+        genDefaults={genOpts}
+        suggestions={editEx.isNew ? suggestionsForDay(plan.days.find((d) => d.id === editEx.dayId)!, equipment).map((l) => ({ label: PATTERN_LABEL[l.pattern], ex: exerciseFor(l, genOpts) })) : []}
         onSave={(ex) => { updDay(editEx.dayId, (d) => ({ ...d, exercises: editEx.isNew ? [...d.exercises, ex] : d.exercises.map((x) => (x.id === ex.id ? ex : x)) })); setEditEx(null); }}
         onDelete={() => { updDay(editEx.dayId, (d) => ({ ...d, exercises: d.exercises.filter((x) => x.id !== editEx.ex.id) })); setEditEx(null); }} />}
+      {gen && (
+        <div class="full"><div class="screen">
+          <h1>Build my plan</h1>
+          <Generator replacing={plan.days.length > 0} onCancel={() => setGen(false)} onUse={(np) => { save(np); setGen(false); setOpen(np.days[0]?.id ?? null); actions.toast('New plan saved.'); }} />
+        </div></div>
+      )}
+      {swap && (
+        <div class="overlay" onClick={() => setSwap(null)}><div class="sheet" onClick={(e) => e.stopPropagation()}>
+          <h2>Swap {swap.ex.name}</h2>
+          <span class="small muted">Same muscles, {equipment === 'gym' ? 'any equipment' : 'your equipment'}. Sets and reps stay the same.</span>
+          {alternatives(swap.ex.name, equipment).map((l) => {
+            const fresh = exerciseFor(l, genOpts);
+            return (
+              <button type="button" class="card row" style={{ border: 'none', background: 'var(--card2)', minHeight: 52 }} onClick={() => {
+                const ex: PlanExercise = { ...swap.ex, name: l.name, weightKg: fresh.weightKg, incrementKg: fresh.incrementKg, seconds: fresh.seconds != null ? (swap.ex.seconds ?? fresh.seconds) : null, reps: fresh.seconds != null ? null : (swap.ex.reps ?? fresh.reps) };
+                updDay(swap.dayId, (d) => ({ ...d, exercises: d.exercises.map((x) => (x.id === swap.ex.id ? ex : x)) }));
+                setSwap(null);
+              }}><span style={{ fontWeight: 600 }}>{l.name}</span><span class="small muted">{fresh.weightKg != null ? `start ~${fresh.weightKg} kg` : 'bodyweight'}</span></button>
+            );
+          })}
+          {alternatives(swap.ex.name, equipment).length === 0 && <span class="small muted">No alternatives for your equipment.</span>}
+        </div></div>
+      )}
       {editWd != null && <WeekdaySheet plan={plan} wd={editWd} onClose={() => setEditWd(null)} onSave={(ids) => { save({ ...plan, schedule: plan.schedule.map((x, i) => (i === editWd ? ids : x)) }); setEditWd(null); }} />}
     </div>
   );
@@ -129,7 +162,7 @@ function WeekdaySheet({ plan, wd, onClose, onSave }: { plan: PlanT; wd: number; 
   );
 }
 
-function ExerciseSheet({ ex, isNew, onClose, onSave, onDelete }: { ex: PlanExercise; isNew: boolean; onClose: () => void; onSave: (e: PlanExercise) => void; onDelete: () => void }) {
+function ExerciseSheet({ ex, isNew, onClose, onSave, onDelete, suggestions = [], genDefaults }: { ex: PlanExercise; isNew: boolean; onClose: () => void; onSave: (e: PlanExercise) => void; onDelete: () => void; suggestions?: { label: string; ex: PlanExercise }[]; genDefaults: Parameters<typeof exerciseFor>[1] }) {
   const [name, setName] = useState(ex.name);
   const [sets, setSets] = useState(String(ex.sets));
   const [timed, setTimed] = useState(ex.seconds != null);
@@ -141,9 +174,10 @@ function ExerciseSheet({ ex, isNew, onClose, onSave, onDelete }: { ex: PlanExerc
   const [inc, setInc] = useState(String(ex.incrementKg));
   const pickName = (n: string) => {
     setName(n);
-    const d = EXERCISES.find((e) => e.name.toLowerCase() === n.toLowerCase());
+    const lib = findLib(n);
+    const d = lib ?? EXERCISES.find((e) => e.name.toLowerCase() === n.toLowerCase());
     if (d && isNew) {
-      const m = makeExercise(d.name);
+      const m = lib ? exerciseFor(lib, genDefaults) : makeExercise(d.name);
       setTimed(m.seconds != null); setReps(String(m.reps ?? 10)); setSecs(String(m.seconds ?? 30));
       setWeighted(m.weightKg != null); setKg(String(m.weightKg ?? 20)); setRest(String(m.restSec)); setInc(String(m.incrementKg));
     }
@@ -153,8 +187,13 @@ function ExerciseSheet({ ex, isNew, onClose, onSave, onDelete }: { ex: PlanExerc
   return (
     <div class="overlay" onClick={onClose}><div class="sheet" onClick={(e) => e.stopPropagation()}>
       <h2>{isNew ? 'Add exercise' : 'Edit exercise'}</h2>
+      {isNew && suggestions.length > 0 && <div class="col" style={{ gap: 6 }}>
+        <span class="small muted">Suggested for this day (tap to add)</span>
+        {suggestions.map((s) => <button type="button" class="row" style={{ border: 'none', borderRadius: 12, background: 'var(--card2)', padding: '10px 12px', textAlign: 'left' }} onClick={() => onSave({ ...s.ex, id: ex.id })}><span style={{ fontWeight: 600 }}>{s.ex.name}</span><span class="tiny muted">{s.label} · {fmtTarget(s.ex)}</span></button>)}
+        <span class="small muted" style={{ marginTop: 4 }}>Or pick your own:</span>
+      </div>}
       <div><label for="exn">Exercise</label><input id="exn" list="exlist" value={name} onInput={(e) => pickName(e.currentTarget.value)} placeholder="Start typing, e.g. Squat" />
-        <datalist id="exlist">{EXERCISES.map((e) => <option value={e.name} />)}</datalist></div>
+        <datalist id="exlist">{[...new Set([...LIBRARY.map((e) => e.name), ...EXERCISES.map((e) => e.name)])].sort().map((n) => <option value={n} />)}</datalist></div>
       <div class="grid2">
         <button type="button" class={`chip ${!timed ? 'on' : ''}`} onClick={() => setTimed(false)}>Reps</button>
         <button type="button" class={`chip ${timed ? 'on' : ''}`} onClick={() => setTimed(true)}>Timed (seconds)</button>

@@ -21,6 +21,8 @@ export interface Profile {
   sleepTargetH: number;
   reminders: Reminders;
   theme: string;
+  equipment?: 'gym' | 'dumbbells' | 'park' | 'none';
+  experience?: 'new' | 'some' | 'experienced';
   createdAt: string;
 }
 
