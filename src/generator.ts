@@ -3,7 +3,7 @@ import { uid } from './templates';
 
 export type Equipment = 'gym' | 'dumbbells' | 'park' | 'none';
 export type Experience = 'new' | 'some' | 'experienced';
-export type Pattern = 'squat' | 'hinge' | 'lunge' | 'hpush' | 'vpush' | 'hpull' | 'vpull' | 'core' | 'biceps' | 'triceps' | 'shoulders' | 'calves';
+export type Pattern = 'squat' | 'hinge' | 'lunge' | 'lateral' | 'balance' | 'hpush' | 'vpush' | 'hpull' | 'vpull' | 'core' | 'biceps' | 'triceps' | 'shoulders' | 'calves';
 type Tool = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bar' | 'none';
 
 export interface LibEx {
@@ -73,6 +73,16 @@ export const LIBRARY: LibEx[] = [
   { name: 'Face pull', pattern: 'shoulders', tool: 'cable', compound: false, bw: 0.2 },
   { name: 'Standing calf raise', pattern: 'calves', tool: 'machine', compound: false, bw: 0.6, inc: 5 },
   { name: 'Single-leg calf raise', pattern: 'calves', tool: 'none', compound: false },
+  // ski prep: side-to-side, balance, long holds
+  { name: 'Wall sit', pattern: 'squat', tool: 'none', compound: false, timed: true },
+  { name: 'Skater jumps', pattern: 'lateral', tool: 'none', compound: true },
+  { name: 'Lateral lunges', pattern: 'lateral', tool: 'none', compound: true },
+  { name: 'Dumbbell lateral lunge', pattern: 'lateral', tool: 'dumbbell', compound: true, bw: 0.1, inc: 2 },
+  { name: 'Cossack squat', pattern: 'lateral', tool: 'none', compound: true },
+  { name: 'Single-leg Romanian deadlift', pattern: 'balance', tool: 'dumbbell', compound: true, bw: 0.12, inc: 2 },
+  { name: 'Single-leg balance reach', pattern: 'balance', tool: 'none', compound: false },
+  { name: 'Box jumps', pattern: 'squat', tool: 'machine', compound: true },
+  { name: 'Pallof press', pattern: 'core', tool: 'cable', compound: false, bw: 0.12, inc: 2.5 },
 ];
 
 const TOOLS: Record<Equipment, Tool[]> = {
@@ -86,7 +96,7 @@ const TOOL_RANK: Tool[] = ['barbell', 'machine', 'cable', 'dumbbell', 'bar', 'no
 
 export const PATTERN_LABEL: Record<Pattern, string> = {
   squat: 'Legs (squat)', hinge: 'Hips and back', lunge: 'Legs (single-leg)', hpush: 'Chest', vpush: 'Shoulders (press)',
-  hpull: 'Back (row)', vpull: 'Back (pull-down)', core: 'Core', biceps: 'Biceps', triceps: 'Triceps', shoulders: 'Shoulders', calves: 'Calves',
+  hpull: 'Back (row)', lateral: 'Legs (side-to-side)', balance: 'Balance', vpull: 'Back (pull-down)', core: 'Core', biceps: 'Biceps', triceps: 'Triceps', shoulders: 'Shoulders', calves: 'Calves',
 };
 
 export function available(equipment: Equipment, pattern?: Pattern): LibEx[] {
@@ -113,7 +123,8 @@ export interface GenOptions {
   seed?: number;
 }
 
-const DAY_TEMPLATES: Record<string, { name: string; patterns: Pattern[] }> = {
+type Slot = Pattern | `=${string}`;
+const DAY_TEMPLATES: Record<string, { name: string; patterns: Slot[] }> = {
   fullA: { name: 'Full body A', patterns: ['squat', 'hpush', 'hpull', 'hinge', 'core', 'shoulders', 'biceps'] },
   fullB: { name: 'Full body B', patterns: ['hinge', 'vpush', 'vpull', 'lunge', 'core', 'triceps', 'calves'] },
   fullC: { name: 'Full body C', patterns: ['squat', 'hpush', 'vpull', 'lunge', 'core', 'biceps', 'shoulders'] },
@@ -122,11 +133,24 @@ const DAY_TEMPLATES: Record<string, { name: string; patterns: Pattern[] }> = {
   push: { name: 'Push', patterns: ['hpush', 'vpush', 'hpush', 'triceps', 'shoulders', 'triceps', 'core'] },
   pull: { name: 'Pull', patterns: ['vpull', 'hpull', 'hpull', 'biceps', 'shoulders', 'biceps', 'core'] },
   legs: { name: 'Legs', patterns: ['squat', 'hinge', 'lunge', 'calves', 'core', 'squat', 'core'] },
+  // ski prep: leg strength, then side-to-side power and balance, then a full-body day
+  skiA: { name: 'Ski strength', patterns: ['squat', 'hinge', 'lunge', '=Wall sit', 'core', 'hpull', 'calves'] },
+  skiB: { name: 'Ski power & balance', patterns: ['=Skater jumps', '=Box jumps|Jump squats', 'balance', 'lateral', '=Side plank', 'core', 'calves'] },
+  skiC: { name: 'Ski full body', patterns: ['squat', 'hpush', 'vpull', 'lateral', '=Wall sit', 'core', 'hpull'] },
+};
+const SKI_SPLITS: Record<number, string[]> = {
+  1: ['skiA'], 2: ['skiA', 'skiB'], 3: ['skiA', 'skiB', 'skiC'], 4: ['skiA', 'skiB', 'skiC', 'skiB'],
+  5: ['skiA', 'skiB', 'skiC', 'skiA', 'skiB'], 6: ['skiA', 'skiB', 'skiC', 'skiA', 'skiB', 'skiC'],
 };
 const SPLITS: Record<number, string[]> = {
   1: ['fullA'], 2: ['fullA', 'fullB'], 3: ['fullA', 'fullB', 'fullC'],
   4: ['upper', 'lower', 'upper', 'lower'], 5: ['upper', 'lower', 'push', 'pull', 'legs'], 6: ['push', 'pull', 'legs', 'push', 'pull', 'legs'],
 };
+/** Ski moves only show up in ski plans (or when picked by hand). */
+const SKI_ONLY = new Set(['Skater jumps', 'Cossack squat', 'Single-leg balance reach']);
+const POWER = new Set(['Skater jumps', 'Box jumps', 'Jump squats']);
+/** Only placed by name in a day template, never picked for a pattern slot. */
+const FIXED_ONLY = new Set(['Wall sit', 'Box jumps']);
 const SLOTS: Record<number, number[]> = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
 export const SPLIT_NAME: Record<number, string> = { 1: 'Full body', 2: 'Full body', 3: 'Full body', 4: 'Upper / lower', 5: 'Upper / lower + push / pull / legs', 6: 'Push / pull / legs' };
 
@@ -140,19 +164,21 @@ function prescription(lib: LibEx, o: GenOptions): Omit<PlanExercise, 'id' | 'nam
   if (exp !== 'new' && heavyCompound) sets = 4;
   let reps: number;
   if (o.goal === 'muscle') reps = heavyCompound ? 8 : 12;
-  else if (o.goal === 'fitter') reps = heavyCompound ? 10 : 12;
+  else if (o.goal === 'fitter' || o.goal === 'ski') reps = heavyCompound ? 10 : 12;
   else reps = heavyCompound ? 12 : 15;
   let rest = heavyCompound ? (o.goal === 'muscle' ? 120 : 90) : (o.goal === 'fat' ? 45 : 60);
   if (lib.tool === 'none' || lib.tool === 'bar') {
     // bodyweight: reps by difficulty
-    const base: Record<string, number> = { 'Pull-ups': 5, 'Chin-ups': 6, 'Dips': 8, 'Inverted rows': 10, 'Push-ups': 12, 'Pike push-ups': 8, 'Diamond push-ups': 8, 'Hanging knee raises': 10, 'Jump squats': 12 };
+    const base: Record<string, number> = { 'Skater jumps': 10, 'Lateral lunges': 8, 'Cossack squat': 6, 'Single-leg balance reach': 8, 'Pull-ups': 5, 'Chin-ups': 6, 'Dips': 8, 'Inverted rows': 10, 'Push-ups': 12, 'Pike push-ups': 8, 'Diamond push-ups': 8, 'Hanging knee raises': 10, 'Jump squats': 12 };
     reps = Math.round((base[lib.name] ?? 15) * (exp === 'new' ? 1 : exp === 'some' ? 1.4 : 1.8));
     rest = Math.min(rest, 90);
   }
-  const seconds = lib.timed ? (exp === 'new' ? 30 : exp === 'some' ? 45 : 60) : null;
+  // ski: quads have to hold a crouch for minutes, so holds run longer
+  const seconds = lib.timed ? (exp === 'new' ? 30 : exp === 'some' ? 45 : 60) + (o.goal === 'ski' && lib.name === 'Wall sit' ? 15 : 0) : null;
+  if (lib.name === 'Box jumps') { reps = exp === 'new' ? 5 : 6; rest = 90; }
   const inc = lib.inc ?? 2.5;
   const mult = exp === 'new' ? 1 : exp === 'some' ? 1.4 : 1.8;
-  const weightKg = lib.bw != null ? round(lib.bw * o.weightKg * mult * (o.goal === 'muscle' ? 1 : 0.85), inc >= 2.5 ? 2.5 : inc) : null;
+  const weightKg = lib.bw != null && lib.name !== 'Box jumps' ? round(lib.bw * o.weightKg * mult * (o.goal === 'muscle' ? 1 : 0.85), inc >= 2.5 ? 2.5 : inc) : null;
   return { sets, reps: lib.timed ? null : reps, seconds, weightKg, restSec: rest, incrementKg: inc };
 }
 
@@ -168,16 +194,22 @@ function exercisesPerSession(minutes: number) {
 export function generatePlan(o: GenOptions): Plan {
   const r = rand(o.seed ?? 1);
   const days = Math.max(1, Math.min(6, o.daysPerWeek));
-  const split = SPLITS[days];
+  const split = o.goal === 'ski' ? SKI_SPLITS[days] : SPLITS[days];
   const perDay = exercisesPerSession(o.minutes);
   const kind: DayKind = o.equipment === 'park' || o.equipment === 'none' ? 'bodyweight' : 'strength';
   const usage = new Map<string, number>(); // spread variants across days
   const planDays: PlanDay[] = split.map((key, i) => {
     const t = DAY_TEMPLATES[key];
     const chosen: LibEx[] = [];
-    for (const pat of t.patterns) {
+    for (const slot of t.patterns) {
       if (chosen.length >= perDay) break;
-      const opts = available(o.equipment, pat).filter((e) => !chosen.includes(e));
+      if (slot.startsWith('=')) {
+        // "=A|B": the first named exercise your equipment allows
+        const fixed = slot.slice(1).split('|').map((n) => findLib(n)!).find((f) => TOOLS[o.equipment].includes(f.tool) && !chosen.includes(f));
+        if (fixed) { chosen.push(fixed); usage.set(fixed.name, (usage.get(fixed.name) ?? 0) + 1); continue; }
+      }
+      const pat = (slot.startsWith('=') ? findLib(slot.slice(1).split('|')[0])!.pattern : slot) as Pattern;
+      const opts = available(o.equipment, pat).filter((e) => !chosen.includes(e) && !FIXED_ONLY.has(e.name) && (o.goal === 'ski' || !SKI_ONLY.has(e.name)));
       if (!opts.length) continue;
       // prefer the least-used option, then the most loadable, with a little randomness
       const scored = opts.map((e, idx) => ({ e, s: (usage.get(e.name) ?? 0) * 3 + idx * 0.6 + r() * 1.2 }));
@@ -190,10 +222,12 @@ export function generatePlan(o: GenOptions): Plan {
     chosen.sort((a, b) => Number(b.compound) - Number(a.compound) || Number(a.pattern === 'core') - Number(b.pattern === 'core'));
     const letter = split.length > 1 && split.filter((k) => k === key).length > 1 ? ` ${split.slice(0, i + 1).filter((k) => k === key).length === 1 ? 'A' : 'B'}` : '';
     const name = key.startsWith('full') ? t.name : `${t.name}${letter}`;
+    // power moves go first while fresh
+    if (o.goal === 'ski') chosen.sort((a, b) => Number(POWER.has(b.name)) - Number(POWER.has(a.name)));
     return { id: uid(), name, kind, exercises: chosen.map((e) => exerciseFor(e, o)), walkMinutes: null };
   });
-  const walkMin = o.goal === 'fat' ? 40 : 30;
-  const walk: PlanDay = { id: uid(), name: 'Walk', kind: 'walk', exercises: [], walkMinutes: walkMin };
+  const walkMin = o.goal === 'fat' || o.goal === 'ski' ? 40 : 30;
+  const walk: PlanDay = { id: uid(), name: o.goal === 'ski' ? 'Cardio (walk, jog or bike)' : 'Walk', kind: 'walk', exercises: [], walkMinutes: walkMin };
   const schedule: string[][] = Array.from({ length: 7 }, () => []);
   SLOTS[days].forEach((wd, i) => schedule[wd].push(planDays[i].id));
   let w = Math.max(0, Math.min(7, o.walksPerWeek));

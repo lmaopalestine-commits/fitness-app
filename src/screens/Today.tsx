@@ -35,6 +35,7 @@ export function Today({ onStart }: { onStart: (d: PlanDay) => void }) {
     return null;
   })();
   const hoursUntil = win.opensAt ? Math.max(1, Math.ceil((win.opensAt.getTime() - now.getTime()) / 3600_000)) : 0;
+  const ski = p.goal === 'ski' ? E.skiCountdown(p.goalDate, t) : null;
   const dateLabel = parseDate(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
 
   return (
@@ -50,6 +51,18 @@ export function Today({ onStart }: { onStart: (d: PlanDay) => void }) {
         <span class="small muted">{dateLabel}</span>
         <h1>{workout ? "Today's workout" : 'Today'}</h1>
       </div>
+      {ski && (
+        <div class="card row" style={{ gap: 14, alignItems: 'center', justifyContent: 'flex-start' }}>
+          <div class="col" style={{ alignItems: 'center', minWidth: 64 }}>
+            <span class="big" style={{ fontSize: 34, lineHeight: 1 }}>{Math.max(0, ski.daysLeft)}</span>
+            <span class="tiny muted">{ski.daysLeft === 1 ? 'DAY' : 'DAYS'}</span>
+          </div>
+          <div class="col" style={{ gap: 2 }}>
+            <span class="display" style={{ fontSize: 17 }}>Ski trip · {ski.phase}</span>
+            <span class="small soft" style={{ lineHeight: 1.35 }}>{ski.tip}</span>
+          </div>
+        </div>
+      )}
 
       {workout && !workoutDone && (
         <div class="stripes"><div class="card col" style={{ gap: 8 }}>

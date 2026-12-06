@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { useStore } from '../store';
 import { PROTEIN_PER_KG } from '../engine';
 import type { Goal, Profile } from '../types';
+import { addDays, today } from '../dates';
 
 export const DEFAULT_REMINDERS: Profile['reminders'] = {
   sleep: { enabled: true, time: '08:00' },
@@ -11,7 +12,7 @@ export const DEFAULT_REMINDERS: Profile['reminders'] = {
   recap: { enabled: true, time: '20:00' },
 };
 const GOALS: { id: Goal; label: string }[] = [
-  { id: 'muscle', label: 'Build muscle' }, { id: 'fitter', label: 'Get fitter' }, { id: 'fat', label: 'Lose fat' },
+  { id: 'muscle', label: 'Build muscle' }, { id: 'fitter', label: 'Get fitter' }, { id: 'fat', label: 'Lose fat' }, { id: 'ski', label: 'Ski prep' },
 ];
 
 export function ProfileForm({ initial, onSave, cta }: { initial?: Profile; onSave: (p: Profile) => void; cta: string }) {
@@ -21,6 +22,7 @@ export function ProfileForm({ initial, onSave, cta }: { initial?: Profile; onSav
   const [age, setAge] = useState(initial?.age ? String(initial.age) : '');
   const [goal, setGoal] = useState<Goal>(initial?.goal ?? 'muscle');
   const [perKg, setPerKg] = useState(initial?.proteinPerKg ?? PROTEIN_PER_KG.muscle);
+  const [goalDate, setGoalDate] = useState(initial?.goalDate ?? addDays(today(), 49));
   const [sleepTime, setSleepTime] = useState(initial?.reminders.sleep.time ?? '08:00');
   const w = parseFloat(weight.replace(',', '.'));
   const valid = name.trim() && w >= 30 && w <= 300;
@@ -31,6 +33,8 @@ export function ProfileForm({ initial, onSave, cta }: { initial?: Profile; onSav
     if (!valid) return;
     const reminders = initial?.reminders ?? DEFAULT_REMINDERS;
     onSave({
+      ...initial,
+      goalDate: goal === 'ski' ? goalDate : initial?.goalDate,
       name: name.trim(), weightKg: w, heightCm: parseInt(height) || null, age: parseInt(age) || null, goal, proteinPerKg: perKg,
       sleepTargetH: initial?.sleepTargetH ?? 7, reminders: { ...reminders, sleep: { ...reminders.sleep, time: sleepTime } },
       theme: initial?.theme ?? 'night', createdAt: initial?.createdAt ?? new Date().toISOString(),
@@ -51,6 +55,7 @@ export function ProfileForm({ initial, onSave, cta }: { initial?: Profile; onSav
           {GOALS.map((g) => <button type="button" class={`chip ${goal === g.id ? 'on' : ''}`} aria-pressed={goal === g.id} onClick={() => pickGoal(g.id)}>{g.label}</button>)}
         </div>
       </div>
+      {goal === 'ski' && <div><label for="gd">Ski trip date</label><input id="gd" type="date" value={goalDate} onInput={(e) => setGoalDate(e.currentTarget.value)} /></div>}
       <div class="stripes" style={{ background: 'repeating-linear-gradient(135deg, var(--accent) 0 8px, var(--focus) 8px 16px)' }}>
         <div class="card col">
           <span class="small muted" style={{ letterSpacing: 1 }}>YOUR DAILY PROTEIN TARGET</span>

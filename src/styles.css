@@ -64,3 +64,4 @@ h2 { font-size: 20px; letter-spacing: 1px; }
 a { color: #C9A8FF; }
 @keyframes sweep { from { stroke-dashoffset: var(--len); } }
 .ring-fill { animation: sweep .8s ease-out; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

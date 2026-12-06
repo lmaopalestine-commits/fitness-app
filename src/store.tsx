@@ -91,6 +91,8 @@ function useStoreImpl() {
       await db.saveSession({ id: uid(), date: today(), dayId, dayName, kind: 'walk', startedAt: t, finishedAt: t, completed: true, sets: [], walkMinutes: minutes, plannedSets: 0 });
     }),
     deleteSession: (id: string) => change(() => db.deleteSession(id)),
+    /** Add workouts from another app. Same ids overwrite, so re-importing is safe. */
+    importSessions: (list: Session[]) => change(() => db.saveSessions(list)),
     importBackup: (json: any) => change(() => db.importAll(json)),
   }), [change, load]);
 

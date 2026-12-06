@@ -73,3 +73,23 @@ describe('day themes', () => {
     expect(hinges).toHaveLength(1);
   });
 });
+
+describe('ski prep goal', () => {
+  const base = { goal: 'ski' as const, daysPerWeek: 3, minutes: 60, experience: 'new' as const, walksPerWeek: 3, weightKg: 80 };
+  it('builds ski days with wall sits, jumps and balance work', () => {
+    for (const equipment of ['gym', 'dumbbells', 'park', 'none'] as const) {
+      const plan = generatePlan({ ...base, equipment, seed: 3 });
+      const names = plan.days.flatMap((d) => d.exercises.map((e) => e.name));
+      expect(names, equipment).toContain('Wall sit');
+      expect(names, equipment).toContain('Skater jumps');
+      expect(plan.days.map((d) => d.name)).toContain('Ski power & balance');
+      expect(plan.days.find((d) => d.kind === 'walk')?.walkMinutes).toBe(40);
+    }
+  });
+  it('keeps ski-only moves out of other goals', () => {
+    const plan = generatePlan({ ...base, goal: 'muscle', equipment: 'gym', seed: 3 });
+    const names = plan.days.flatMap((d) => d.exercises.map((e) => e.name));
+    expect(names).not.toContain('Wall sit');
+    expect(names).not.toContain('Box jumps');
+  });
+});

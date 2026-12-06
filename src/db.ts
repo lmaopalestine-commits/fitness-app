@@ -36,6 +36,10 @@ export const savePlan = (p: Plan) => setKV('plan', p);
 
 export async function allSessions() { return (await db()).getAll('sessions'); }
 export async function saveSession(s: Session) { await (await db()).put('sessions', s); }
+export async function saveSessions(list: Session[]) {
+  const tx = (await db()).transaction('sessions', 'readwrite');
+  await Promise.all([...list.map((s) => tx.store.put(s)), tx.done]);
+}
 export async function deleteSession(id: string) { await (await db()).delete('sessions', id); }
 
 export async function allDailies() { return (await db()).getAll('dailies'); }

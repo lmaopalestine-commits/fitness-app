@@ -1,4 +1,4 @@
-export type Goal = 'muscle' | 'fitter' | 'fat';
+export type Goal = 'muscle' | 'fitter' | 'fat' | 'ski';
 export type DayKind = 'strength' | 'bodyweight' | 'walk';
 
 export interface ReminderSetting { enabled: boolean; time: string } // "HH:MM"
@@ -23,6 +23,8 @@ export interface Profile {
   theme: string;
   equipment?: 'gym' | 'dumbbells' | 'park' | 'none';
   experience?: 'new' | 'some' | 'experienced';
+  /** date the goal is aimed at, e.g. the ski trip (YYYY-MM-DD) */
+  goalDate?: string;
   createdAt: string;
 }
 

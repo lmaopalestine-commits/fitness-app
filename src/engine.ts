@@ -3,7 +3,7 @@ import { addDays, weekStart, weekdayIndex } from './dates';
 
 /* ---------- Protein ---------- */
 // ISSN position stand: 1.4–2.0 g/kg/day for exercising people.
-export const PROTEIN_PER_KG: Record<Goal, number> = { muscle: 1.8, fitter: 1.6, fat: 2.0 };
+export const PROTEIN_PER_KG: Record<Goal, number> = { muscle: 1.8, fitter: 1.6, fat: 2.0, ski: 1.6 };
 export function proteinTarget(p: Pick<Profile, 'weightKg' | 'proteinPerKg'>): number {
   return Math.round(p.weightKg * p.proteinPerKg);
 }
@@ -284,4 +284,17 @@ export function isPR(sessions: Session[], set: { name: string; weightKg: number 
   if (!prs) return false;
   const sc = (x: typeof set) => (x.weightKg != null ? x.weightKg * (1 + (x.reps ?? 0) / 30) : (x.reps ?? 0) + (x.seconds ?? 0));
   return sc(set) > sc(prs);
+}
+
+export interface GoalCountdown { daysLeft: number; phase: string; tip: string }
+/** Countdown to a dated goal (ski trip), with the training phase for this week. */
+export function skiCountdown(goalDate: string | undefined, todayStr: string): GoalCountdown | null {
+  if (!goalDate || !/^\d{4}-\d{2}-\d{2}$/.test(goalDate)) return null;
+  const daysLeft = Math.round((Date.parse(goalDate + 'T12:00:00Z') - Date.parse(todayStr + 'T12:00:00Z')) / 86_400_000);
+  if (daysLeft < -3) return null;
+  if (daysLeft <= 0) return { daysLeft, phase: 'Trip time', tip: 'Warm up with leg swings and a few squats before the first run. Have fun.' };
+  if (daysLeft <= 7) return { daysLeft, phase: 'Taper week', tip: 'Do 2 sets instead of 3 and keep the weights. Sleep well, arrive with fresh legs.' };
+  if (daysLeft <= 21) return { daysLeft, phase: 'Peak', tip: 'Hardest weeks: keep adding weight, push wall sits longer and make cardio 45 min.' };
+  if (daysLeft <= 42) return { daysLeft, phase: 'Power and endurance', tip: 'Jumps go first while fresh. Add 10 s to wall sits each week.' };
+  return { daysLeft, phase: 'Build strength', tip: 'Focus on clean squats, hinges and lunges. Weight goes up as reps get easy.' };
 }

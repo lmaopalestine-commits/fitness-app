@@ -151,3 +151,14 @@ describe('records and history', () => {
     expect(m.map((x) => x.value)).toEqual([1, 0, 1, 1]);
   });
 });
+
+describe('ski countdown', () => {
+  it('moves through phases toward the trip', () => {
+    expect(E.skiCountdown('2027-01-25', '2026-12-06')?.phase).toBe('Build strength');
+    expect(E.skiCountdown('2027-01-25', '2027-01-01')?.phase).toBe('Power and endurance');
+    expect(E.skiCountdown('2027-01-25', '2027-01-20')?.phase).toBe('Taper week');
+    expect(E.skiCountdown('2027-01-25', '2027-01-20')?.daysLeft).toBe(5);
+    expect(E.skiCountdown('2027-01-25', '2027-02-10')).toBeNull();
+    expect(E.skiCountdown(undefined, '2027-01-01')).toBeNull();
+  });
+});

@@ -3,6 +3,8 @@ import { useStore } from '../store';
 import { EXERCISES, makeDay, makeExercise } from '../templates';
 import { LIBRARY, alternatives, exerciseFor, findLib, suggestionsForDay, PATTERN_LABEL, type Equipment } from '../generator';
 import { Generator } from './Generator';
+import { LibraryBrowser } from './Library';
+import { ImportScreen } from './Import';
 import { WEEKDAYS, today, weekdayIndex } from '../dates';
 import { Icon, fmtTarget } from '../ui';
 import type { DayKind, Plan as PlanT, PlanDay, PlanExercise } from '../types';
@@ -16,13 +18,14 @@ export function PlanScreen() {
   const [open, setOpen] = useState<string | null>(plan.days[0]?.id ?? null);
   const [editEx, setEditEx] = useState<{ dayId: string; ex: PlanExercise; isNew: boolean } | null>(null);
   const [editWd, setEditWd] = useState<number | null>(null);
-  const [gen, setGen] = useState(false);
+  const [gen, setGen] = useState<'build' | 'library' | 'import' | null>(null);
   const [swap, setSwap] = useState<{ dayId: string; ex: PlanExercise } | null>(null);
   const equipment: Equipment = data.profile!.equipment ?? 'gym';
   const genOpts = { goal: data.profile!.goal, daysPerWeek: 3, minutes: 60, equipment, experience: data.profile!.experience ?? 'new', walksPerWeek: 0, weightKg: data.profile!.weightKg };
   const save = (p: PlanT) => actions.savePlan(p);
   const updDay = (id: string, fn: (d: PlanDay) => PlanDay) => save({ ...plan, days: plan.days.map((d) => (d.id === id ? fn(d) : d)) });
   const todayWd = weekdayIndex(today());
+  const usePlan = (np: PlanT, msg?: string) => { save(np); setGen(null); setOpen(np.days[0]?.id ?? null); if (msg) actions.toast(msg); };
 
   const addDay = (kind: DayKind) => {
     const d = makeDay(kind === 'walk' ? 'Walk' : `Day ${String.fromCharCode(65 + plan.days.filter((x) => x.kind !== 'walk').length)}`, kind, [], 30);
@@ -47,7 +50,11 @@ export function PlanScreen() {
           Auto-progress <span class="toggle" aria-pressed={plan.autoProgress} style={{ display: 'inline-block' }} />
         </button>
       </div>
-      <button type="button" class="btn" style={{ height: 48, fontSize: 18 }} onClick={() => setGen(true)}><Icon name="trend" size={20} color="#fff" />{plan.days.length ? 'Build me a new plan' : 'Build my plan for me'}</button>
+      <button type="button" class="btn" style={{ height: 48, fontSize: 18 }} onClick={() => setGen('build')}><Icon name="trend" size={20} color="#fff" />{plan.days.length ? 'Build me a new plan' : 'Build my plan for me'}</button>
+      <div class="grid2" style={{ marginTop: -6 }}>
+        <button type="button" class="btn secondary small" style={{ width: '100%' }} onClick={() => setGen('library')}>Ready-made plans</button>
+        <button type="button" class="btn secondary small" style={{ width: '100%' }} onClick={() => setGen('import')}>Import</button>
+      </div>
       <div class="card" style={{ padding: 4, display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', gap: 2 }}>
         {WEEKDAYS.map((w, i) => {
           const days = plan.schedule[i].map((id) => plan.days.find((d) => d.id === id)).filter(Boolean) as PlanDay[];
@@ -116,8 +123,10 @@ export function PlanScreen() {
         onDelete={() => { updDay(editEx.dayId, (d) => ({ ...d, exercises: d.exercises.filter((x) => x.id !== editEx.ex.id) })); setEditEx(null); }} />}
       {gen && (
         <div class="full"><div class="screen">
-          <h1>Build my plan</h1>
-          <Generator replacing={plan.days.length > 0} onCancel={() => setGen(false)} onUse={(np) => { save(np); setGen(false); setOpen(np.days[0]?.id ?? null); actions.toast('New plan saved.'); }} />
+          <h1>{gen === 'build' ? 'Build my plan' : gen === 'library' ? 'Ready-made plans' : 'Import'}</h1>
+          {gen === 'build' && <Generator replacing={plan.days.length > 0} onCancel={() => setGen(null)} onUse={(np) => usePlan(np, 'New plan saved.')} />}
+          {gen === 'library' && <LibraryBrowser replacing={plan.days.length > 0} onCancel={() => setGen(null)} onUse={(np) => usePlan(np, 'New plan saved.')} />}
+          {gen === 'import' && <ImportScreen replacing={plan.days.length > 0} onCancel={() => setGen(null)} onDone={(np) => (np ? usePlan(np) : setGen(null))} />}
         </div></div>
       )}
       {swap && (

@@ -1,12 +1,14 @@
 import { useState } from 'preact/hooks';
 import { useStore } from '../store';
-import { TEMPLATES, emptyPlan } from '../templates';
+import { emptyPlan } from '../templates';
+import { LibraryBrowser } from './Library';
+import { ImportScreen } from './Import';
 import { Generator } from './Generator';
 import { Icon } from '../ui';
 
 export function PlanSetup({ onDone }: { onDone: () => void }) {
   const { actions } = useStore();
-  const [mode, setMode] = useState<'pick' | 'scratch' | 'template'>('pick');
+  const [mode, setMode] = useState<'pick' | 'scratch' | 'template' | 'import'>('pick');
 
   const choose = async (p: ReturnType<typeof emptyPlan>) => { await actions.savePlan(p); onDone(); };
 
@@ -27,15 +29,14 @@ export function PlanSetup({ onDone }: { onDone: () => void }) {
         <span class="small soft">Your plan drives every workout. You can change it any time.</span>
       </div>
       {mode === 'pick' && <>
-        <Opt icon="plan" title="Enter my plan" desc="Already have a program? Add your days, exercises, sets, reps and weights." onClick={() => choose(emptyPlan())} />
+        <Opt icon="plan" title="Type it in myself" desc="Add your days, exercises, sets, reps and weights by hand." onClick={() => choose(emptyPlan())} />
         <Opt icon="trend" title="Build it for me" desc="Answer 5 quick questions. The app builds your weekly program with exercises, sets, reps and starting weights. You can edit everything." onClick={() => setMode('scratch')} />
-        <Opt icon="flag" title="Start from a template" desc="3-day full body, upper/lower, or outdoor bodyweight only. Then make it yours." onClick={() => setMode('template')} />
+        <Opt icon="flag" title="Pick a ready-made plan" desc="Full body, 5×5, upper/lower, push/pull/legs, home, park, ski prep and more. Then make it yours." onClick={() => setMode('template')} />
+        <Opt icon="plan" title="Import a plan" desc="Paste it from your notes, or bring your workouts from Strong or Hevy." onClick={() => setMode('import')} />
       </>}
       {mode === 'scratch' && <Generator replacing={false} onUse={(p) => choose(p)} onCancel={() => setMode('pick')} />}
-      {mode === 'template' && <>
-        {TEMPLATES.map((t) => <Opt icon="flag" title={t.name} desc={t.desc} onClick={() => choose(t.build())} />)}
-        <button type="button" class="btn ghost" onClick={() => setMode('pick')}>Back</button>
-      </>}
+      {mode === 'template' && <LibraryBrowser replacing={false} onUse={(p) => choose(p)} onCancel={() => setMode('pick')} />}
+      {mode === 'import' && <ImportScreen replacing={false} onDone={(p) => (p ? choose(p) : choose(emptyPlan()))} onCancel={() => setMode('pick')} />}
     </div>
   );
 }
